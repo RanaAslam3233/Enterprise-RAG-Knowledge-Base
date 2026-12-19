@@ -4,13 +4,19 @@ from alembic import context
 from sqlalchemy import engine_from_config, pool
 
 from app.config import get_settings
+from app.db_url import normalize_database_url
 from app.models import Base
 
 config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-config.set_main_option("sqlalchemy.url", get_settings().sync_database_url)
+# Always derive the sync URL from DATABASE_URL so Neon sslmode URLs work with psycopg.
+_settings = get_settings()
+config.set_main_option(
+    "sqlalchemy.url",
+    normalize_database_url(_settings.database_url).sync_url,
+)
 
 target_metadata = Base.metadata
 
