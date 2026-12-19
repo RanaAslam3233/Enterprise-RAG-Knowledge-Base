@@ -1,23 +1,55 @@
-import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
-import { SparklesIcon } from './components/icons'
+import { BrowserRouter, Link, NavLink, Route, Routes } from 'react-router-dom'
 import { Chat } from './pages/Chat'
 import { Library } from './pages/Library'
 
+function BrandMark({ size = 'md' }: { size?: 'sm' | 'md' }) {
+  const box = size === 'sm' ? 'h-8 w-8' : 'h-9 w-9'
+  return (
+    <span
+      className={`inline-flex ${box} items-center justify-center rounded-md bg-accent text-surface`}
+      aria-hidden
+    >
+      <svg viewBox="0 0 24 24" className="h-[55%] w-[55%]" fill="none" stroke="currentColor" strokeWidth="1.7">
+        <path d="M7 4.5h7L18 8.5v11a1 1 0 01-1 1H7a1 1 0 01-1-1v-14a1 1 0 011-1z" />
+        <path d="M14 4.5V8.5H18M9 13h6M9 16.5h4" stroke="currentColor" />
+      </svg>
+    </span>
+  )
+}
+
 function Header() {
   return (
-    <header className="glass sticky top-0 z-20 border-x-0 border-t-0">
-      <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-6">
+    <header className="border-b border-rule-soft bg-surface/80 backdrop-blur-md">
+      <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-5 sm:px-8">
         <Link to="/" className="group flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 shadow-lg shadow-indigo-950/60 transition-transform group-hover:scale-105">
-            <SparklesIcon className="h-4.5 w-4.5 text-white" />
-          </span>
-          <span className="text-[15px] font-semibold tracking-tight">
-            Docu<span className="bg-gradient-to-r from-indigo-400 to-violet-400 bg-clip-text text-transparent">Mind</span>
+          <BrandMark size="sm" />
+          <span className="font-display text-[1.2rem] font-semibold tracking-tight text-ink">
+            DocuMind
           </span>
         </Link>
-        <span className="hidden rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] font-medium tracking-wide text-slate-400 sm:block">
-          Enterprise RAG Knowledge Base
-        </span>
+        <nav className="flex items-center gap-1 text-sm">
+          <NavLink
+            to="/"
+            end
+            className={({ isActive }) =>
+              `rounded-md px-3 py-1.5 transition-colors ${
+                isActive ? 'bg-accent-soft text-accent' : 'text-ink-muted hover:bg-rule-soft/70 hover:text-ink'
+              }`
+            }
+          >
+            Library
+          </NavLink>
+          <NavLink
+            to="/chat"
+            className={({ isActive }) =>
+              `rounded-md px-3 py-1.5 transition-colors ${
+                isActive ? 'bg-accent-soft text-accent' : 'text-ink-muted hover:bg-rule-soft/70 hover:text-ink'
+              }`
+            }
+          >
+            Chat
+          </NavLink>
+        </nav>
       </div>
     </header>
   )
@@ -26,8 +58,7 @@ function Header() {
 export default function App() {
   return (
     <BrowserRouter>
-      <div className="app-backdrop" />
-      <div className="flex h-full flex-col">
+      <div className="app-shell flex h-full flex-col">
         <Header />
         <main className="min-h-0 flex-1">
           <Routes>

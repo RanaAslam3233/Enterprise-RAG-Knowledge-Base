@@ -4,7 +4,6 @@ import { api } from '../api/client'
 import type { Document } from '../api/types'
 import { DocumentList } from '../components/DocumentList'
 import { DocumentUpload } from '../components/DocumentUpload'
-import { BookOpenIcon } from '../components/icons'
 
 const POLL_INTERVAL_MS = 2500
 
@@ -21,7 +20,6 @@ export function Library() {
 
   useEffect(refresh, [refresh])
 
-  // Poll while any document is still being ingested.
   const hasActive = documents.some((d) => d.status === 'pending' || d.status === 'processing')
   useEffect(() => {
     if (!hasActive) return
@@ -32,41 +30,41 @@ export function Library() {
   const readyCount = documents.filter((d) => d.status === 'ready').length
 
   return (
-    <div className="mx-auto max-w-3xl space-y-10 px-6 py-12">
-      <header className="animate-fade-up space-y-3 text-center">
-        <h1 className="text-3xl font-bold tracking-tight text-balance sm:text-4xl">
-          Chat with your{' '}
-          <span className="bg-gradient-to-r from-indigo-400 via-violet-400 to-indigo-400 bg-clip-text text-transparent">
-            documents
-          </span>
-        </h1>
-        <p className="mx-auto max-w-lg text-[15px] text-pretty text-slate-400">
-          Upload dense PDFs and get instant, accurate answers — grounded in the text and cited down to
-          the page.
+    <div className="mx-auto max-w-3xl px-5 py-10 sm:px-8 sm:py-14">
+      <section className="animate-arrive space-y-5">
+        <p className="font-display text-4xl leading-none font-semibold tracking-tight text-ink sm:text-5xl">
+          DocuMind
         </p>
-      </header>
+        <p className="max-w-xl text-lg leading-relaxed text-ink-muted text-pretty">
+          Index contracts, research papers, and filings — then ask questions answered only from the
+          text, with citations down to the page.
+        </p>
+      </section>
 
-      <div className="animate-fade-up" style={{ animationDelay: '80ms' }}>
+      <section className="mt-10">
         <DocumentUpload onUploaded={refresh} />
-      </div>
+      </section>
 
-      <section className="animate-fade-up space-y-4" style={{ animationDelay: '160ms' }}>
-        <div className="flex items-center justify-between">
-          <h2 className="flex items-center gap-2 text-sm font-semibold tracking-wide text-slate-400">
-            <BookOpenIcon className="h-4.5 w-4.5" />
-            LIBRARY
+      <section className="mt-12">
+        <div className="mb-4 flex items-end justify-between gap-4 border-b border-rule pb-3">
+          <div>
+            <h2 className="font-display text-xl font-semibold text-ink">Documents</h2>
             {loaded && (
-              <span className="rounded-full bg-white/5 px-2 py-0.5 text-[11px] font-medium text-slate-500 ring-1 ring-white/10">
-                {documents.length}
-              </span>
+              <p className="mt-0.5 text-sm text-ink-faint">
+                {documents.length === 0
+                  ? 'Nothing indexed yet'
+                  : `${documents.length} file${documents.length === 1 ? '' : 's'}${
+                      readyCount ? ` · ${readyCount} ready` : ''
+                    }`}
+              </p>
             )}
-          </h2>
+          </div>
           {readyCount > 1 && (
             <Link
               to="/chat"
-              className="text-sm font-medium text-indigo-400 transition-colors hover:text-indigo-300"
+              className="shrink-0 text-sm font-medium text-accent underline-offset-4 hover:underline"
             >
-              Chat across all documents →
+              Ask across all
             </Link>
           )}
         </div>
