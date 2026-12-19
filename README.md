@@ -2,47 +2,11 @@
 
 Upload dense, multi-page PDFs (legal contracts, research papers, 10-K filings) and chat with them. Answers are generated with retrieval-augmented generation (RAG): grounded in the document text and cited down to the page.
 
+Test Here: enterprise-rag-knowledge-base-two.vercel.app
+
 **Stack:** React/Vite frontend · FastAPI backend · Gemini (`google-genai`) · Neon Postgres + pgvector · Vercel Services
 
-## Quick start (local)
 
-```bash
-cp .env.example .env   # add GEMINI_API_KEY (and DATABASE_URL if not using compose)
-docker compose up --build
-```
-
-Open [http://localhost:5173](http://localhost:5173), drop in a PDF, wait for the status badge to turn `ready`, and start asking questions.
-
-## Deploy on Vercel
-
-This repo is configured as a single Vercel project with two services (`vercel.json`):
-
-| Service | Root | Public routes |
-| --- | --- | --- |
-| `frontend` | `frontend/` (Vite) | `/` |
-| `backend` | `backend/` (`app.main:app`) | `/api/*` |
-
-### Environment variables (Vercel dashboard)
-
-| Variable | Required | Notes |
-| --- | --- | --- |
-| `GEMINI_API_KEY` | yes | Google AI Studio key |
-| `DATABASE_URL` | yes | Neon connection string (`postgres://` or `postgresql://`; `sslmode=require` OK) |
-| `GEMINI_MODEL` | no | Default `gemini-3.5-flash-lite` |
-| `GEMINI_EMBEDDING_MODEL` | no | Default `gemini-embedding-001` |
-| `EMBEDDING_DIMENSIONS` | no | Default `1536` (must match pgvector column) |
-| `CORS_ORIGINS` | no | Comma-separated; `*.vercel.app` previews allowed via regex; `VERCEL_URL` auto-added |
-| `VITE_API_URL` | no | Leave unset in production (frontend uses relative `/api/...`) |
-
-Before the first deploy (or after creating a fresh Neon database), run migrations once:
-
-```bash
-cd backend
-python -m venv .venv && .venv/bin/pip install -r requirements.txt
-DATABASE_URL='postgresql://…neon.tech/neondb?sslmode=require' \
-  GEMINI_API_KEY=unused \
-  .venv/bin/python scripts/migrate.py
-```
 
 PDF uploads are processed in memory (no durable disk). On Vercel, ingestion runs inline in the upload request (`maxDuration` 60s).
 
@@ -104,52 +68,7 @@ flowchart LR
 | `conversations` | Chat sessions, optionally scoped to one document |
 | `messages` | User/assistant turns; assistant messages store cited sources as JSON |
 
-## Local development (without Docker)
 
-```bash
-# 1. Postgres with pgvector (Neon or: docker compose up db)
-#    CREATE EXTENSION IF NOT EXISTS vector;
-
-# 2. Backend
-cd backend
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-cp ../.env.example .env   # set GEMINI_API_KEY and DATABASE_URL
-.venv/bin/python scripts/migrate.py
-.venv/bin/uvicorn app.main:app --reload --port 8000
-
-# 3. Frontend (proxies /api to localhost:8000)
-cd frontend
-npm install
-npm run dev
-```
-
-API docs: [http://localhost:8000/docs](http://localhost:8000/docs).
-
-## API surface
-
-| Endpoint | Description |
-| --- | --- |
-| `POST /api/documents` | Upload a PDF; starts ingestion |
-| `GET /api/documents` | List documents with status |
-| `DELETE /api/documents/{id}` | Delete a document and its chunks |
-| `POST /api/chat` | Ask a question; SSE stream of `conversation`, `sources`, `token`, `done` |
-| `GET /api/conversations` | List chat sessions |
-| `GET /api/conversations/{id}/messages` | Message history with citations |
-| `GET /api/health` | Health check |
-
-## Configuration
-
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `GEMINI_API_KEY` | — | Gemini API key (required) |
-| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Chat / generation model |
-| `GEMINI_EMBEDDING_MODEL` | `gemini-embedding-001` | Embedding model |
-| `EMBEDDING_DIMENSIONS` | `1536` | Must match the `chunks.embedding` column |
-| `DATABASE_URL` | local compose URL | Neon or local Postgres |
-| `CHUNK_SIZE` / `CHUNK_OVERLAP` | 1000 / 150 | Chunking parameters |
-| `TOP_K` | 6 | Retrieved chunks per question |
-| `SCORE_THRESHOLD` | 0.15 | Minimum cosine similarity before "not found" |
-| `CORS_ORIGINS` | localhost:5173,3000 | Extra allowed browser origins |
 
 ## Production upgrade path
 
