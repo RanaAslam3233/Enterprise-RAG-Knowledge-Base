@@ -1,39 +1,50 @@
 @import 'tailwindcss';
 
 @theme {
-  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --font-display: 'Fraunces', ui-serif, Georgia, serif;
+  --font-sans: 'Source Sans 3', ui-sans-serif, system-ui, sans-serif;
 
-  --animate-fade-up: fade-up 0.35s ease-out both;
-  --animate-fade-in: fade-in 0.5s ease-out both;
-  --animate-glow: glow 6s ease-in-out infinite alternate;
+  --color-paper: #f0f2f0;
+  --color-surface: #fafbfa;
+  --color-ink: #15231c;
+  --color-ink-muted: #5a6b62;
+  --color-ink-faint: #8a968e;
+  --color-rule: #cdd5cf;
+  --color-rule-soft: #e2e8e3;
+  --color-accent: #1f5c4b;
+  --color-accent-hover: #174a3c;
+  --color-accent-soft: #e6f0ec;
+  --color-citation: #8b6914;
+  --color-citation-soft: #f5edd8;
+  --color-danger: #9b2c2c;
+  --color-danger-soft: #f8e8e8;
+  --color-warn: #8a5a12;
+  --color-warn-soft: #f7eedc;
+  --color-info: #1d5670;
+  --color-info-soft: #e5eef3;
 
-  @keyframes fade-up {
+  --animate-arrive: arrive 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-message-in: message-in 0.28s ease-out both;
+
+  @keyframes arrive {
     from {
       opacity: 0;
-      transform: translateY(10px);
+      transform: translateY(12px);
     }
     to {
       opacity: 1;
       transform: translateY(0);
     }
   }
-  @keyframes fade-in {
+
+  @keyframes message-in {
     from {
       opacity: 0;
+      transform: translateY(6px);
     }
     to {
       opacity: 1;
-    }
-  }
-  @keyframes glow {
-    from {
-      opacity: 0.5;
-      transform: translate(-50%, -30%) scale(1);
-    }
-    to {
-      opacity: 0.9;
-      transform: translate(-50%, -30%) scale(1.15);
+      transform: translateY(0);
     }
   }
 }
@@ -45,131 +56,177 @@ body,
 }
 
 body {
-  @apply bg-slate-950 text-slate-100 antialiased;
-  font-feature-settings: 'cv11', 'ss01';
+  margin: 0;
+  color: var(--color-ink);
+  background-color: var(--color-paper);
+  font-family: var(--font-sans);
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
-/* Ambient backdrop glow */
-.app-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
+/* Cool paper grain + soft archival wash — not flat, not purple glow */
+.app-shell {
+  min-height: 100%;
   background:
-    radial-gradient(ellipse 60% 40% at 50% -10%, rgb(99 102 241 / 0.14), transparent 70%),
-    radial-gradient(ellipse 50% 35% at 85% 110%, rgb(168 85 247 / 0.08), transparent 70%),
-    #020617;
-}
-.app-backdrop::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 0;
-  width: 640px;
-  height: 320px;
-  border-radius: 100%;
-  background: radial-gradient(closest-side, rgb(99 102 241 / 0.18), transparent);
-  filter: blur(48px);
-  animation: var(--animate-glow);
+    radial-gradient(ellipse 90% 55% at 0% -10%, rgb(31 92 75 / 0.07), transparent 55%),
+    radial-gradient(ellipse 70% 45% at 100% 100%, rgb(139 105 20 / 0.05), transparent 50%),
+    linear-gradient(180deg, #f5f7f5 0%, var(--color-paper) 42%, #e9ede9 100%);
 }
 
-/* Glass panel */
-.glass {
-  @apply border border-white/8 bg-white/[0.03] backdrop-blur-xl;
+.font-display {
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
 }
 
-/* Markdown output inside chat bubbles */
+/* Focus ring for keyboard users */
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+button:focus:not(:focus-visible),
+a:focus:not(:focus-visible),
+input:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* Markdown in assistant replies */
 .prose-chat {
-  @apply text-sm leading-relaxed text-slate-200;
+  font-size: 0.975rem;
+  line-height: 1.65;
+  color: var(--color-ink);
 }
 .prose-chat p {
-  @apply my-2 first:mt-0 last:mb-0;
+  margin: 0.65em 0;
+}
+.prose-chat p:first-child {
+  margin-top: 0;
+}
+.prose-chat p:last-child {
+  margin-bottom: 0;
 }
 .prose-chat ul,
 .prose-chat ol {
-  @apply my-2 space-y-1 pl-5;
+  margin: 0.65em 0;
+  padding-left: 1.25rem;
 }
 .prose-chat ul {
-  @apply list-disc;
+  list-style: disc;
 }
 .prose-chat ol {
-  @apply list-decimal;
+  list-style: decimal;
 }
 .prose-chat li::marker {
-  @apply text-indigo-400;
+  color: var(--color-accent);
 }
 .prose-chat strong {
-  @apply font-semibold text-white;
+  font-weight: 650;
+  color: var(--color-ink);
 }
 .prose-chat h1,
 .prose-chat h2,
 .prose-chat h3 {
-  @apply mt-3 mb-1.5 font-semibold text-white first:mt-0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  margin: 0.9em 0 0.35em;
+}
+.prose-chat h1:first-child,
+.prose-chat h2:first-child,
+.prose-chat h3:first-child {
+  margin-top: 0;
 }
 .prose-chat code {
-  @apply rounded bg-white/10 px-1.5 py-0.5 font-mono text-[0.85em] text-indigo-200;
+  font-size: 0.88em;
+  padding: 0.1em 0.35em;
+  border-radius: 0.25rem;
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
 }
 .prose-chat pre {
-  @apply my-2 overflow-x-auto rounded-xl border border-white/10 bg-slate-900/80 p-3;
+  margin: 0.75em 0;
+  overflow-x: auto;
+  border: 1px solid var(--color-rule);
+  border-radius: 0.5rem;
+  background: #eef2ef;
+  padding: 0.85rem 1rem;
 }
 .prose-chat pre code {
-  @apply bg-transparent p-0;
-}
-.prose-chat table {
-  @apply my-2 w-full border-collapse text-xs;
-}
-.prose-chat th,
-.prose-chat td {
-  @apply border border-white/10 px-2.5 py-1.5 text-left;
-}
-.prose-chat th {
-  @apply bg-white/5 font-semibold text-white;
+  padding: 0;
+  background: transparent;
+  color: var(--color-ink);
 }
 .prose-chat blockquote {
-  @apply my-2 border-l-2 border-indigo-500/60 pl-3 text-slate-400 italic;
+  margin: 0.75em 0;
+  border-left: 2px solid var(--color-accent);
+  padding-left: 0.85rem;
+  color: var(--color-ink-muted);
+  font-style: italic;
 }
 .prose-chat a {
-  @apply text-indigo-400 underline underline-offset-2 hover:text-indigo-300;
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
-/* Typing indicator */
 .typing-dot {
-  @apply inline-block h-1.5 w-1.5 rounded-full bg-indigo-400;
-  animation: typing-bounce 1.2s infinite ease-in-out;
+  display: inline-block;
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 999px;
+  background: var(--color-accent);
+  animation: typing-bounce 1.15s infinite ease-in-out;
 }
 .typing-dot:nth-child(2) {
-  animation-delay: 0.15s;
+  animation-delay: 0.14s;
 }
 .typing-dot:nth-child(3) {
-  animation-delay: 0.3s;
+  animation-delay: 0.28s;
 }
+
 @keyframes typing-bounce {
   0%,
   60%,
   100% {
     transform: translateY(0);
-    opacity: 0.4;
+    opacity: 0.35;
   }
   30% {
-    transform: translateY(-4px);
+    transform: translateY(-3px);
     opacity: 1;
   }
 }
 
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 10px;
+  height: 10px;
 }
 ::-webkit-scrollbar-thumb {
-  @apply rounded-full bg-slate-700/80;
+  background: rgb(21 35 28 / 0.18);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
 }
 ::-webkit-scrollbar-thumb:hover {
-  @apply bg-slate-600;
+  background: rgb(21 35 28 / 0.3);
+  background-clip: padding-box;
+  border: 2px solid transparent;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 
 ::selection {
-  @apply bg-indigo-500/40 text-white;
+  background: rgb(31 92 75 / 0.22);
+  color: var(--color-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

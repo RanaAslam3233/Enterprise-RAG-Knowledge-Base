@@ -47,42 +47,38 @@ export function DocumentUpload({ onUploaded }: Props) {
         }}
         onClick={() => inputRef.current?.click()}
         role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            inputRef.current?.click()
+          }
+        }}
         aria-label="Upload PDF"
-        className={`group relative cursor-pointer overflow-hidden rounded-3xl p-[1px] transition-all duration-300 ${
-          dragging ? 'scale-[1.01]' : ''
+        className={`cursor-pointer border border-dashed px-6 py-11 text-center transition-colors duration-200 sm:px-8 ${
+          dragging
+            ? 'border-accent bg-accent-soft'
+            : 'border-rule bg-surface hover:border-accent/50 hover:bg-accent-soft/40'
         }`}
       >
-        {/* Gradient border */}
-        <div
-          className={`absolute inset-0 rounded-3xl transition-opacity duration-300 ${
-            dragging
-              ? 'bg-gradient-to-r from-indigo-500 via-violet-500 to-indigo-500 opacity-100'
-              : 'bg-gradient-to-r from-indigo-500/40 via-white/10 to-violet-500/40 opacity-60 group-hover:opacity-100'
-          }`}
-        />
-        <div
-          className={`relative flex flex-col items-center justify-center gap-4 rounded-3xl px-8 py-12 transition-colors duration-300 ${
-            dragging ? 'bg-indigo-950/80' : 'bg-slate-950/90 group-hover:bg-slate-900/90'
-          }`}
-        >
-          <div
-            className={`flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500/25 to-violet-500/25 ring-1 ring-white/10 transition-transform duration-300 ${
-              dragging ? 'scale-110' : 'group-hover:scale-105 group-hover:-translate-y-0.5'
+        <div className="mx-auto flex max-w-md flex-col items-center gap-3">
+          <span
+            className={`flex h-11 w-11 items-center justify-center rounded-md transition-colors ${
+              dragging ? 'bg-accent text-surface' : 'bg-accent-soft text-accent'
             }`}
           >
             {uploading ? (
-              <span className="h-6 w-6 animate-spin rounded-full border-2 border-indigo-400 border-t-transparent" />
+              <span className="h-5 w-5 animate-spin rounded-full border-2 border-current border-t-transparent" />
             ) : (
-              <UploadCloudIcon className="h-7 w-7 text-indigo-300" />
+              <UploadCloudIcon className="h-5 w-5" />
             )}
-          </div>
-          <div className="text-center">
-            <p className="font-medium text-slate-100">
-              {uploading ? 'Uploading…' : dragging ? 'Release to upload' : 'Drop a PDF here'}
+          </span>
+          <div>
+            <p className="text-base font-medium text-ink">
+              {uploading ? 'Uploading…' : dragging ? 'Release to add PDF' : 'Drop a PDF to index'}
             </p>
-            <p className="mt-1 text-sm text-slate-500">
-              or <span className="font-medium text-indigo-400 group-hover:text-indigo-300">browse files</span> — contracts,
-              research papers, 10-K filings · up to 50 MB
+            <p className="mt-1 text-sm text-ink-muted">
+              Or browse — contracts, research, 10-Ks · up to 50 MB
             </p>
           </div>
         </div>
@@ -96,7 +92,7 @@ export function DocumentUpload({ onUploaded }: Props) {
         />
       </div>
       {error && (
-        <p className="animate-fade-up mt-3 rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-2.5 text-sm text-red-300">
+        <p className="mt-3 border border-danger/20 bg-danger-soft px-4 py-2.5 text-sm text-danger" role="alert">
           {error}
         </p>
       )}
