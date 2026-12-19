@@ -1,4 +1,3 @@
-import uuid
 from pathlib import Path
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, UploadFile
@@ -31,19 +30,25 @@ async def upload_document(
         raise HTTPException(status_code=400, detail="File does not appear to be a valid PDF.")
 
     document = Document(
-        filename=file.filename,
-        title=Path(file.filename).stem.replace("_", " ").replace("-", " ").strip() or file.filename,
+        filename=file.filename or "document.pdf",
+        title=Path(file.filename or "document.pdf")
+        .stem.replace("_", " ")
+        .replace("-", " ")
+        .strip()
+        or (file.filename or "document"),
     )
     session.add(document)
     await session.commit()
     await session.refresh(document)
 
-    upload_dir = Path(settings.upload_dir)
-    upload_dir.mkdir(parents=True, exist_ok=True)
-    file_path = upload_dir / f"{document.id}-{uuid.uuid4().hex[:8]}.pdf"
-    file_path.write_bytes(contents)
+    # Prefer in-memory bytes: Vercel's filesystem is read-only outside /tmp, and
+    # BackgroundTasks are unreliable after the response on serverless.
+    if settings.is_serverless:
+        await ingest_document(document.id, pdf_bytes=contents)
+        await session.refresh(document)
+    else:
+        background_tasks.add_task(ingest_document, document.id, pdf_bytes=contents)
 
-    background_tasks.add_task(ingest_document, document.id, str(file_path))
     return document
 
 
@@ -69,6 +74,9 @@ async def delete_document(document_id: str, session: AsyncSession = Depends(get_
     await session.delete(document)
     await session.commit()
 
+    # Best-effort cleanup of any leftover temp files (local /tmp or data/uploads).
     settings = get_settings()
-    for path in Path(settings.upload_dir).glob(f"{document_id}-*.pdf"):
-        path.unlink(missing_ok=True)
+    upload_dir = Path(settings.upload_dir)
+    if upload_dir.exists():
+        for path in upload_dir.glob(f"{document_id}-*.pdf"):
+            path.unlink(missing_ok=True)

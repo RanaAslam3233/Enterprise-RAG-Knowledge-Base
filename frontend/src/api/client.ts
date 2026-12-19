@@ -1,5 +1,12 @@
 import type { ChatStreamHandlers, Conversation, Document, Message } from './types'
 
+/** Absolute API origin for local/dev overrides; empty => same-origin `/api/...` (Vercel). */
+const API_BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? ''
+
+function apiUrl(path: string): string {
+  return `${API_BASE}${path}`
+}
+
 async function json<T>(response: Response): Promise<T> {
   if (!response.ok) {
     let detail = response.statusText
@@ -15,25 +22,27 @@ async function json<T>(response: Response): Promise<T> {
 }
 
 export const api = {
-  listDocuments: () => fetch('/api/documents').then((r) => json<Document[]>(r)),
+  listDocuments: () => fetch(apiUrl('/api/documents')).then((r) => json<Document[]>(r)),
 
-  getDocument: (id: string) => fetch(`/api/documents/${id}`).then((r) => json<Document>(r)),
+  getDocument: (id: string) => fetch(apiUrl(`/api/documents/${id}`)).then((r) => json<Document>(r)),
 
   uploadDocument: (file: File) => {
     const form = new FormData()
     form.append('file', file)
-    return fetch('/api/documents', { method: 'POST', body: form }).then((r) => json<Document>(r))
+    return fetch(apiUrl('/api/documents'), { method: 'POST', body: form }).then((r) =>
+      json<Document>(r),
+    )
   },
 
   deleteDocument: async (id: string) => {
-    const response = await fetch(`/api/documents/${id}`, { method: 'DELETE' })
+    const response = await fetch(apiUrl(`/api/documents/${id}`), { method: 'DELETE' })
     if (!response.ok) throw new Error('Failed to delete document')
   },
 
-  listConversations: () => fetch('/api/conversations').then((r) => json<Conversation[]>(r)),
+  listConversations: () => fetch(apiUrl('/api/conversations')).then((r) => json<Conversation[]>(r)),
 
   getMessages: (conversationId: string) =>
-    fetch(`/api/conversations/${conversationId}/messages`).then((r) => json<Message[]>(r)),
+    fetch(apiUrl(`/api/conversations/${conversationId}/messages`)).then((r) => json<Message[]>(r)),
 }
 
 /**
@@ -46,7 +55,7 @@ export async function streamChat(
   handlers: ChatStreamHandlers,
   signal?: AbortSignal,
 ): Promise<void> {
-  const response = await fetch('/api/chat', {
+  const response = await fetch(apiUrl('/api/chat'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({

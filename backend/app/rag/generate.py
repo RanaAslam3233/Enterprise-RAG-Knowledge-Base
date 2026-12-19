@@ -1,11 +1,24 @@
-"""Grounded answer generation with token streaming."""
+"""Grounded answer generation with Gemini token streaming."""
 
 from collections.abc import AsyncGenerator
 
+from google.genai import types
+
 from app.config import get_settings
-from app.rag.embeddings import get_openai_client
+from app.rag.gemini_client import get_gemini_client
 from app.rag.prompts import SYSTEM_PROMPT, format_context
 from app.rag.retriever import RetrievedChunk
+
+
+def _to_gemini_contents(question: str, history: list[dict]) -> list[types.Content]:
+    contents: list[types.Content] = []
+    for turn in history:
+        role = "user" if turn.get("role") == "user" else "model"
+        contents.append(
+            types.Content(role=role, parts=[types.Part.from_text(text=turn["content"])])
+        )
+    contents.append(types.Content(role="user", parts=[types.Part.from_text(text=question)]))
+    return contents
 
 
 async def stream_answer(
@@ -19,18 +32,19 @@ async def stream_answer(
     (most recent turns only; the current question is passed separately).
     """
     settings = get_settings()
-    client = get_openai_client()
+    client = get_gemini_client()
 
-    messages = [{"role": "system", "content": SYSTEM_PROMPT.format(context=format_context(chunks))}]
-    messages.extend(history)
-    messages.append({"role": "user", "content": question})
-
-    stream = await client.chat.completions.create(
-        model=settings.chat_model,
-        messages=messages,
+    config = types.GenerateContentConfig(
+        system_instruction=SYSTEM_PROMPT.format(context=format_context(chunks)),
         temperature=0,
-        stream=True,
+    )
+
+    stream = await client.aio.models.generate_content_stream(
+        model=settings.gemini_model,
+        contents=_to_gemini_contents(question, history),
+        config=config,
     )
     async for event in stream:
-        if event.choices and event.choices[0].delta.content:
-            yield event.choices[0].delta.content
+        text = getattr(event, "text", None)
+        if text:
+            yield text

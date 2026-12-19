@@ -2,14 +2,49 @@
 
 Upload dense, multi-page PDFs (legal contracts, research papers, 10-K filings) and chat with them. Answers are generated with retrieval-augmented generation (RAG): grounded in the document text and cited down to the page.
 
-## Quick start
+**Stack:** React/Vite frontend · FastAPI backend · Gemini (`google-genai`) · Neon Postgres + pgvector · Vercel Services
+
+## Quick start (local)
 
 ```bash
-cp .env.example .env   # add your OPENAI_API_KEY
+cp .env.example .env   # add GEMINI_API_KEY (and DATABASE_URL if not using compose)
 docker compose up --build
 ```
 
 Open [http://localhost:5173](http://localhost:5173), drop in a PDF, wait for the status badge to turn `ready`, and start asking questions.
+
+## Deploy on Vercel
+
+This repo is configured as a single Vercel project with two services (`vercel.json`):
+
+| Service | Root | Public routes |
+| --- | --- | --- |
+| `frontend` | `frontend/` (Vite) | `/` |
+| `backend` | `backend/` (`app.main:app`) | `/api/*` |
+
+### Environment variables (Vercel dashboard)
+
+| Variable | Required | Notes |
+| --- | --- | --- |
+| `GEMINI_API_KEY` | yes | Google AI Studio key |
+| `DATABASE_URL` | yes | Neon connection string (`postgres://` or `postgresql://`; `sslmode=require` OK) |
+| `GEMINI_MODEL` | no | Default `gemini-3.5-flash-lite` |
+| `GEMINI_EMBEDDING_MODEL` | no | Default `gemini-embedding-001` |
+| `EMBEDDING_DIMENSIONS` | no | Default `1536` (must match pgvector column) |
+| `CORS_ORIGINS` | no | Comma-separated; `*.vercel.app` previews allowed via regex; `VERCEL_URL` auto-added |
+| `VITE_API_URL` | no | Leave unset in production (frontend uses relative `/api/...`) |
+
+Before the first deploy (or after creating a fresh Neon database), run migrations once:
+
+```bash
+cd backend
+python -m venv .venv && .venv/bin/pip install -r requirements.txt
+DATABASE_URL='postgresql://…neon.tech/neondb?sslmode=require' \
+  GEMINI_API_KEY=unused \
+  .venv/bin/python scripts/migrate.py
+```
+
+PDF uploads are processed in memory (no durable disk). On Vercel, ingestion runs inline in the upload request (`maxDuration` 60s).
 
 ## Architecture
 
@@ -27,13 +62,13 @@ flowchart LR
         Retriever[Retriever plus LLM]
     end
 
-    subgraph store [Postgres and pgvector]
+    subgraph store [Neon Postgres and pgvector]
         DocsTable[documents and chunks tables]
         VecIndex[HNSW embedding index]
         ChatTables[conversations and messages]
     end
 
-    LLM[OpenAI API or local model]
+    LLM[Gemini API]
 
     Upload -->|POST PDF| DocsAPI --> Ingest
     Ingest -->|parse, chunk, embed| DocsTable
@@ -47,47 +82,39 @@ flowchart LR
 
 ### Ingestion pipeline
 
-1. **Upload** — `POST /api/documents` stores the PDF on disk and creates a `documents` row with status `pending`. Ingestion runs as a FastAPI background task; the UI polls until it finishes.
-2. **Parse** — `pypdf` extracts text page by page, so every chunk keeps its page number.
-3. **Chunk** — LangChain's `RecursiveCharacterTextSplitter` (~1000 chars, 150 overlap). Pages are split independently, so each chunk maps to exactly one page and citations stay precise.
-4. **Embed** — chunks are batch-embedded (`text-embedding-3-small` by default) and inserted into the `chunks` table with a pgvector `vector(1536)` column, indexed with HNSW (cosine).
+1. **Upload** — `POST /api/documents` accepts a PDF into memory, creates a `documents` row, and runs ingestion (background task locally; awaited on Vercel).
+2. **Parse** — `pypdf` extracts text page by page from a `BytesIO` buffer.
+3. **Chunk** — LangChain's `RecursiveCharacterTextSplitter` (~1000 chars, 150 overlap). Pages are split independently so citations stay page-precise.
+4. **Embed** — chunks are batch-embedded with `gemini-embedding-001` at `output_dimensionality=1536` (L2-normalized) into a pgvector `vector(1536)` column with an HNSW cosine index.
 5. **Ready / failed** — the document row is marked `ready` with page/chunk counts, or `failed` with the error message shown in the UI.
 
 ### Query pipeline
 
-1. The question is embedded and pgvector returns the top-k (default 6) most similar chunks, optionally filtered to one document.
+1. The question is embedded (`RETRIEVAL_QUERY`) and pgvector returns the top-k (default 6) most similar chunks.
 2. If every retrieved chunk scores below a similarity threshold, the API answers "I could not find that information" instead of letting the model guess.
-3. Otherwise the chunks are formatted as numbered excerpts into a grounding system prompt that instructs the model to answer only from context and cite excerpts as `[1]`, `[2]`, ...
-4. The answer streams back over Server-Sent Events. The `sources` event (chunk text, page number, similarity score) arrives before the first token, so provenance is visible immediately.
-5. Both turns are persisted to `conversations` / `messages`; follow-up questions include recent history.
+3. Otherwise chunks are formatted into a grounding system prompt; Gemini streams the answer over Server-Sent Events with a `sources` event first.
+4. Both turns are persisted to `conversations` / `messages`.
 
 ### Data model
 
 | Table | Purpose |
 | --- | --- |
-| `documents` | Uploaded PDFs with ingestion status (`pending → processing → ready / failed`), page and chunk counts |
+| `documents` | Uploaded PDFs with ingestion status (`pending → processing → ready / failed`) |
 | `chunks` | Chunk text + `vector(1536)` embedding, page number, HNSW cosine index |
 | `conversations` | Chat sessions, optionally scoped to one document |
-| `messages` | User/assistant turns; assistant messages store their cited sources as JSON |
-
-### Stack
-
-- **Frontend** — React 18 + TypeScript + Vite, Tailwind CSS, SSE streaming chat with expandable source cards.
-- **Backend** — FastAPI, async SQLAlchemy 2, Alembic migrations, `sse-starlette`.
-- **Vector store** — Postgres + pgvector: relational data and embeddings live in one database, no extra infrastructure.
-- **LLM** — any OpenAI-compatible endpoint. Set `OPENAI_BASE_URL` (e.g. `http://localhost:11434/v1` for Ollama) plus `EMBEDDING_MODEL` / `CHAT_MODEL` to swap providers without code changes.
+| `messages` | User/assistant turns; assistant messages store cited sources as JSON |
 
 ## Local development (without Docker)
 
 ```bash
-# 1. Postgres with pgvector (or use: docker compose up db)
-#    createdb rag; CREATE EXTENSION vector;
+# 1. Postgres with pgvector (Neon or: docker compose up db)
+#    CREATE EXTENSION IF NOT EXISTS vector;
 
 # 2. Backend
 cd backend
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-cp ../.env.example .env   # set OPENAI_API_KEY and DATABASE_URL if not default
-.venv/bin/alembic upgrade head
+cp ../.env.example .env   # set GEMINI_API_KEY and DATABASE_URL
+.venv/bin/python scripts/migrate.py
 .venv/bin/uvicorn app.main:app --reload --port 8000
 
 # 3. Frontend (proxies /api to localhost:8000)
@@ -96,39 +123,40 @@ npm install
 npm run dev
 ```
 
-API docs are served at [http://localhost:8000/docs](http://localhost:8000/docs).
+API docs: [http://localhost:8000/docs](http://localhost:8000/docs).
 
 ## API surface
 
 | Endpoint | Description |
 | --- | --- |
-| `POST /api/documents` | Upload a PDF; returns the document with `pending` status and starts ingestion |
-| `GET /api/documents` | List documents with status (polled by the UI) |
-| `DELETE /api/documents/{id}` | Delete a document, its chunks, and the stored file |
-| `POST /api/chat` | Ask a question; SSE stream of `conversation`, `sources`, `token`, `done` events |
+| `POST /api/documents` | Upload a PDF; starts ingestion |
+| `GET /api/documents` | List documents with status |
+| `DELETE /api/documents/{id}` | Delete a document and its chunks |
+| `POST /api/chat` | Ask a question; SSE stream of `conversation`, `sources`, `token`, `done` |
 | `GET /api/conversations` | List chat sessions |
-| `GET /api/conversations/{id}/messages` | Full message history with stored citations |
+| `GET /api/conversations/{id}/messages` | Message history with citations |
+| `GET /api/health` | Health check |
 
 ## Configuration
 
-All settings live in `backend/app/config.py` and are overridable via environment variables / `.env`:
-
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `OPENAI_API_KEY` | — | LLM provider key (required) |
-| `OPENAI_BASE_URL` | OpenAI | Any OpenAI-compatible endpoint (Ollama, vLLM, ...) |
-| `EMBEDDING_MODEL` | `text-embedding-3-small` | Embedding model (`EMBEDDING_DIMENSIONS` must match) |
-| `CHAT_MODEL` | `gpt-4o-mini` | Chat completion model |
+| `GEMINI_API_KEY` | — | Gemini API key (required) |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Chat / generation model |
+| `GEMINI_EMBEDDING_MODEL` | `gemini-embedding-001` | Embedding model |
+| `EMBEDDING_DIMENSIONS` | `1536` | Must match the `chunks.embedding` column |
+| `DATABASE_URL` | local compose URL | Neon or local Postgres |
 | `CHUNK_SIZE` / `CHUNK_OVERLAP` | 1000 / 150 | Chunking parameters |
 | `TOP_K` | 6 | Retrieved chunks per question |
-| `SCORE_THRESHOLD` | 0.15 | Minimum cosine similarity before answering "not found" |
+| `SCORE_THRESHOLD` | 0.15 | Minimum cosine similarity before "not found" |
+| `CORS_ORIGINS` | localhost:5173,3000 | Extra allowed browser origins |
 
 ## Production upgrade path
 
-Deliberately deferred from v1 to keep it shippable, in rough priority order:
+Deliberately deferred from v1, in rough priority order:
 
-1. **Auth and multi-tenancy** — scope documents and conversations to users/organizations (row-level `tenant_id` + JWT middleware).
-2. **Dedicated ingestion workers** — replace FastAPI `BackgroundTasks` with Celery + Redis (or ARQ) for retries, concurrency limits, and horizontal scaling.
-3. **Hybrid retrieval** — combine pgvector similarity with Postgres full-text search (BM25-style) and rerank with a cross-encoder for better recall on exact terms like clause numbers.
-4. **OCR fallback** — scanned PDFs currently fail with a clear error; add Tesseract/textract for image-based pages.
-5. **Evaluation harness** — golden question/answer sets per document with automated faithfulness scoring to catch retrieval regressions.
+1. **Auth and multi-tenancy** — scope documents and conversations to users/organizations.
+2. **Dedicated ingestion workers** — queue PDF processing outside the request path for large files.
+3. **Hybrid retrieval** — combine pgvector with full-text search and a cross-encoder reranker.
+4. **OCR fallback** — scanned PDFs currently fail with a clear error.
+5. **Evaluation harness** — golden Q/A sets with faithfulness scoring.

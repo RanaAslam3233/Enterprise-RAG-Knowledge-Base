@@ -1,6 +1,9 @@
 """Page-aware PDF parsing and chunking."""
 
+from __future__ import annotations
+
 from dataclasses import dataclass
+from io import BytesIO
 from pathlib import Path
 
 from langchain_text_splitters import RecursiveCharacterTextSplitter
@@ -16,9 +19,18 @@ class TextChunk:
     chunk_index: int
 
 
-def parse_pdf(path: str | Path) -> tuple[list[tuple[int, str]], int]:
-    """Return [(page_number, page_text), ...] and the total page count."""
-    reader = PdfReader(str(path))
+def parse_pdf(source: str | Path | bytes | BytesIO) -> tuple[list[tuple[int, str]], int]:
+    """Return [(page_number, page_text), ...] and the total page count.
+
+    Accepts a filesystem path or in-memory PDF bytes (preferred on Vercel).
+    """
+    if isinstance(source, (bytes, bytearray)):
+        reader = PdfReader(BytesIO(source))
+    elif isinstance(source, BytesIO):
+        reader = PdfReader(source)
+    else:
+        reader = PdfReader(str(source))
+
     pages: list[tuple[int, str]] = []
     for i, page in enumerate(reader.pages, start=1):
         text = (page.extract_text() or "").strip()
